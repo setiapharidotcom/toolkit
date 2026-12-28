@@ -1,0 +1,94 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run tests
+        run: go test -v ./...
+
+      - name: Build Linux, macOS, and Windows binaries
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          OUT_DIR="release"
+          STAGE_DIR="build-stage"
+          rm -rf "${OUT_DIR}" "${STAGE_DIR}"
+          mkdir -p "${OUT_DIR}"
+
+          build_and_archive() {
+            local name="$1"
+            local goos="$2"
+            local goarch="$3"
+            local ext=""
+            if [ "${goos}" = "windows" ]; then
+              ext=".exe"
+            fi
+
+            local pkg_dir="${STAGE_DIR}/${name}_${goos}_${goarch}"
+            mkdir -p "${pkg_dir}"
+
+            echo "Building ${name} for ${goos}/${goarch}..."
+            GOOS="${goos}" GOARCH="${goarch}" go build \
+              -trimpath \
+              -ldflags="-s -w" \
+              -o "${pkg_dir}/${name}${ext}" \
+              "./cmd/${name}"
+
+            cp README.md LICENSE "${pkg_dir}/"
+
+            if [ "${goos}" = "windows" ]; then
+              (cd "${STAGE_DIR}" && zip -rq "../${OUT_DIR}/${name}_${goos}_${goarch}.zip" "${name}_${goos}_${goarch}")
+            else
+              tar -C "${STAGE_DIR}" -czf "${OUT_DIR}/${name}_${goos}_${goarch}.tar.gz" "${name}_${goos}_${goarch}"
+            fi
+          }
+
+          # Cross-platform tools (Linux, macOS & Windows)
+          for tool in bcrypt generate-password; do
+            for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+              build_and_archive "${tool}" "${target%/*}" "${target#*/}"
+            done
+          done
+
+          # Linux-only tool (uses /proc and /sys)
+          for target in linux/amd64 linux/arm64; do
+            build_and_archive "sysmon" "${target%/*}" "${target#*/}"
+          done
+
+          (cd "${OUT_DIR}" && sha256sum *.tar.gz *.zip > checksums.txt)
+          ls -lh "${OUT_DIR}"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: toolkit-binaries
+          path: release/*
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release/*.tar.gz
+            release/*.zip
+            release/checksums.txt
