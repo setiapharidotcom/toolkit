@@ -1,26 +1,26 @@
 # toolkit
 
-Kumpulan aplikasi CLI sederhana berbasis Go.
+A collection of simple Go CLI utilities.
 
-## Struktur
+## Structure
 
-- `cmd/generate-password` — generator password ala 1password.com (`random`, `memorable`, `pin`)
-- `cmd/bcrypt` — generator dan verifier hash bcrypt
-- `cmd/sysmon` — monitor suhu CPU, GPU, SSD, memori, disk, fan/daya, dan network secara realtime
-- `scripts/build.sh` — build semua binary ke folder `dist/`
-- `scripts/deploy.sh` — build lalu install binary ke `~/.local/bin` (bisa override via env `LOCAL_BIN`)
+- `cmd/generate-password` — 1Password-style password generator (`random`, `memorable`, `pin`)
+- `cmd/bcrypt` — bcrypt hash generator and verifier
+- `cmd/sysmon` — real-time monitor for CPU, GPU, and SSD temperatures, memory, disk, fans/power, and network
+- `scripts/build.sh` — build all binaries into `dist/`
+- `scripts/deploy.sh` — build and install binaries into `~/.local/bin` (override with `LOCAL_BIN` env var)
 
-## Build & Deploy Lokal
+## Build & Local Deploy
 
 ```bash
-# Build saja ke dist/
+# Build only into dist/
 ./scripts/build.sh
 
-# Build dan deploy ke ~/.local/bin
+# Build and deploy to ~/.local/bin
 ./scripts/deploy.sh
 ```
 
-## Penggunaan
+## Usage
 
 ### `generate-password`
 
@@ -37,7 +37,7 @@ generate-password memorable -w 5 -include-number=false
 # PIN
 generate-password pin -l 6 -c 3
 
-# Bash autocomplete (tambahkan ke ~/.bashrc)
+# Bash autocomplete (add to ~/.bashrc)
 source <(generate-password completion bash)
 ```
 
@@ -48,30 +48,30 @@ source <(generate-password completion bash)
 bcrypt generate "secret"
 bcrypt generate -cost 12 "secret"
 echo -n "secret" | bcrypt generate
-bcrypt generate            # prompt password tersembunyi
+bcrypt generate            # hidden password prompt
 
 # Verify hash (exit code 0 = match, 1 = mismatch)
 bcrypt verify "secret" '$2a$10$...'
-bcrypt verify '$2a$10$...' # prompt password tersembunyi
+bcrypt verify '$2a$10$...' # hidden password prompt
 bcrypt verify -q "secret" '$2a$10$...'
 
-# Bash autocomplete (tambahkan ke ~/.bashrc)
+# Bash autocomplete (add to ~/.bashrc)
 source <(bcrypt completion bash)
 ```
 
 ### `sysmon`
 
 ```bash
-# Monitor realtime (default: refresh tiap 1 detik)
+# Real-time monitoring (default: refresh every 1 second)
 sysmon
 
-# Custom interval refresh
+# Custom refresh interval
 sysmon -i 2s
 
-# Snapshot sekali saja (tanpa loop)
+# Print a single snapshot and exit
 sysmon -1
 sysmon -1 -no-color
 
-# Bash autocomplete (tambahkan ke ~/.bashrc)
+# Bash autocomplete (add to ~/.bashrc)
 source <(sysmon completion bash)
 ```
